@@ -65,11 +65,17 @@ curl -X POST http://127.0.0.1:5000/match \
 Resposta:
 
 ```json
-{"match_score": 0.87}
+{
+  "pontuacao_match": 0.87,
+  "pontuacao_embeddings": 0.91,
+  "pontuacao_palavras_chave": 0.55,
+  "habilidades_comuns": ["python", "nlp"],
+}
 ```
 
 ## ⚠️ Observações
 
-- A primeira inferência carrega modelo `all-mpnet-base-v2`, pode demorar.
+- A primeira inferência carrega o modelo, então a primeira requisição pode demorar.
 - Garanta que `cv` e `vaga` são strings de texto em português/inglês.
-- Em `ia/matcher.py`, corrija `cousine_similarity` para `cosine_similarity` se necessário.
+- O matcher agora normaliza texto, remove palavras genéricas como cargos e mapeia sinônimos PT/EN (por exemplo, `developer` e `desenvolvedor`).
+- O retorno inclui uma combinação de similaridade de embeddings e similaridade de palavras-chave, além de itens em comum e skills faltantes.
