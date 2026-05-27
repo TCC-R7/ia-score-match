@@ -1,24 +1,69 @@
-from flask import Flask, request, jsonify
-from ia.matcher import calcular_match
+import json
 
-app = Flask(__name__)
+from matcher import calcular_match
 
-@app.route('/match', methods=['POST'])
-def match():
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({"erro": "O corpo da requisição deve conter JSON"}), 400
 
-    cv = data.get("cv")
-    vaga = data.get("vaga")
+def response(status_code, body):
+    return {
+        "statusCode": status_code,
+        "headers": {
+            "Content-Type": "application/json"
+        },
+        "body": json.dumps(body, ensure_ascii=False)
+    }
 
-    if not isinstance(cv, str) or not isinstance(vaga, str):
-        return jsonify({"erro": "Os campos 'cv' e 'vaga' devem ser strings"}), 400
-    if not cv.strip() or not vaga.strip():
-        return jsonify({"erro": "Os campos 'cv' e 'vaga' não podem estar vazios"}), 400
 
-    result = calcular_match(cv, vaga)
-    return jsonify(result)
+def lambda_handler(event, context):
 
-if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    try:
+
+        body = event.get("body", event)
+
+        if isinstance(body, str):
+            body = json.loads(body)
+
+        if not body:
+            return response(
+                400,
+                {"erro": "Body JSON não enviado"}
+            )
+
+        cv = body.get("cv")
+        vaga = body.get("vaga")
+
+        if not isinstance(cv, str):
+            return response(
+                400,
+                {"erro": "Campo 'cv' inválido"}
+            )
+
+        if not isinstance(vaga, str):
+            return response(
+                400,
+                {"erro": "Campo 'vaga' inválido"}
+            )
+
+        if not cv.strip():
+            return response(
+                400,
+                {"erro": "Campo 'cv' vazio"}
+            )
+
+        if not vaga.strip():
+            return response(
+                400,
+                {"erro": "Campo 'vaga' vazio"}
+            )
+
+        result = calcular_match(cv, vaga)
+
+        return response(200, result)
+
+    except Exception as e:
+
+        return response(
+            500,
+            {
+                "erro": str(e)
+            }
+        )
