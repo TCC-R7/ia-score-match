@@ -57,6 +57,7 @@ def lambda_handler(event, context):
 
         result = calcular_match(cv, vaga)
 
+
         return response(200, result)
 
     except Exception as e:

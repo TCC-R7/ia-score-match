@@ -9,7 +9,7 @@ os.environ["SENTENCE_TRANSFORMERS_HOME"] = "/tmp/huggingface"
 from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 
-model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+model = SentenceTransformer('/var/task/model')
 
 STOPWORDS = {
     'o', 'a', 'os', 'as', 'um', 'uma', 'uns', 'umas',
