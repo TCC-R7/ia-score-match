@@ -1,10 +1,24 @@
 import re
 import unicodedata
 
-from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity
+try:
+    from sentence_transformers import SentenceTransformer
+    from sklearn.metrics.pairwise import cosine_similarity
+except Exception:
+    SentenceTransformer = None
+    cosine_similarity = None
 
-model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+model = None
+
+
+def get_model():
+    global model
+    if model is None and SentenceTransformer is not None:
+        try:
+            model = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
+        except Exception:
+            model = None
+    return model
 
 STOPWORDS = {
     'o', 'a', 'os', 'as', 'um', 'uma', 'uns', 'umas',
@@ -70,20 +84,53 @@ def jaccard_similarity(a, b):
     return float(len(intersection) / len(union))
 
 
+def score_text_similarity(cv_norm, vaga_norm, cv_keywords, vaga_keywords):
+    keyword_score = jaccard_similarity(cv_keywords, vaga_keywords)
+
+    if not cv_norm or not vaga_norm:
+        return keyword_score
+
+    if cv_norm == vaga_norm:
+        return 1.0
+
+    if cv_norm in vaga_norm or vaga_norm in cv_norm:
+        return 0.95
+
+    return keyword_score
+
+
 def calcular_match(cv, vaga):
     cv_norm = normalize_text(cv)
     vaga_norm = normalize_text(vaga)
 
-    emb_cv = model.encode(cv_norm)
-    emb_vaga = model.encode(vaga_norm)
-    embedding_score = float(cosine_similarity([emb_cv], [emb_vaga])[0][0])
-
     cv_keywords = extract_keywords(cv_norm)
     vaga_keywords = extract_keywords(vaga_norm)
-    keyword_score = jaccard_similarity(cv_keywords, vaga_keywords)
+    keyword_score = score_text_similarity(cv_norm, vaga_norm, cv_keywords, vaga_keywords)
 
     common_skills = sorted(cv_keywords & vaga_keywords)
-    final_score = 0.7 * embedding_score + 0.3 * keyword_score
+    overlap_ratio = 0.0
+    if cv_keywords or vaga_keywords:
+        overlap_ratio = jaccard_similarity(cv_keywords, vaga_keywords)
+
+    active_model = get_model()
+    embedding_score = 0.0
+
+    if active_model is not None and cosine_similarity is not None:
+        try:
+            emb_cv = active_model.encode(cv_norm)
+            emb_vaga = active_model.encode(vaga_norm)
+            embedding_score = float(cosine_similarity([emb_cv], [emb_vaga])[0][0])
+        except Exception:
+            embedding_score = 0.0
+
+    if keyword_score >= 0.95:
+        final_score = 0.95 + 0.04 * embedding_score
+    elif overlap_ratio >= 0.5:
+        final_score = 0.7 + 0.2 * overlap_ratio + 0.1 * embedding_score
+    else:
+        final_score = 0.3 + 0.5 * overlap_ratio + 0.2 * embedding_score
+
+    final_score = min(1.0, max(0.0, final_score))
 
     return {
         'pontuacao_match': final_score,
