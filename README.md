@@ -45,6 +45,12 @@ Por padrão, o Flask roda em `http://127.0.0.1:5000`.
 
 Endpoint: `POST /match`
 
+
+Os valores numéricos acima são apenas ilustrativos e serão preenchidos pela análise real.
+
+Também é aceito o formato antigo com um único `cv` e uma única `vaga`. Nesse formato, é possível
+informar `nome_curriculo` e `nome_vaga` para identificar o retorno.
+
 JSON de exemplo:
 
 ```json
@@ -78,4 +84,6 @@ Resposta:
 - A primeira inferência carrega o modelo, então a primeira requisição pode demorar.
 - Garanta que `cv` e `vaga` são strings de texto em português/inglês.
 - O matcher agora normaliza texto, remove palavras genéricas como cargos e mapeia sinônimos PT/EN (por exemplo, `developer` e `desenvolvedor`).
-- O retorno inclui uma combinação de similaridade de embeddings e similaridade de palavras-chave, além de itens em comum e skills faltantes.
+- O `match_medio` é um score composto e explicável: `65%` cobertura das competências da vaga, `20%` similaridade semântica calibrada e `15%` cobertura textual dos termos relevantes da vaga. Quando a vaga não possui competências reconhecidas, os pesos passam a ser `65%` semântica e `35%` cobertura textual.
+- O `score_medio` continua sendo a média bruta dos embeddings para diagnóstico. O retorno também inclui itens em comum e skills faltantes.
+- O campo `componentes_match` mostra as três parcelas usadas no cálculo, permitindo auditar a nota no TCC. Textos normalizados exatamente iguais recebem `100%`.

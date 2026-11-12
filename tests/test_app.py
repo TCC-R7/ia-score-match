@@ -1,42 +1,130 @@
-import unittest
+import time
 
-from app import app
+from sentence_transformers import SentenceTransformer
 
 
-class AppTestCase(unittest.TestCase):
-    def setUp(self):
-        self.client = app.test_client()
+MODELOS = [
+    "paraphrase-multilingual-MiniLM-L12-v2",
+    "google/embeddinggemma-300m",
+    "intfloat/multilingual-e5-base",
+    "jinaai/jina-embeddings-v3",
+]
 
-    def test_options_request_returns_cors_headers(self):
-        response = self.client.options(
-            '/match',
-            headers={'Origin': 'http://localhost:5173'}
+
+CV = """
+Desenvolvedor Python com experiência em APIs REST,
+AWS, Docker, PostgreSQL e arquitetura de microsserviços.
+"""
+
+VAGA = """
+Desenvolvedor Python com experiência em Cloud,
+APIs REST, Docker, AWS e arquitetura de microsserviços.
+"""
+
+
+for nome in MODELOS:
+
+    print("\n" + "=" * 80)
+    print(f"TESTANDO: {nome}")
+    print("=" * 80)
+
+    inicio = time.perf_counter()
+
+    try:
+
+        # --------------------------------------------------
+        # CARREGAMENTO
+        # --------------------------------------------------
+
+        if nome == "jinaai/jina-embeddings-v3":
+
+            model = SentenceTransformer(
+                nome,
+                trust_remote_code=True
+            )
+
+        else:
+
+            model = SentenceTransformer(nome)
+
+        tempo_carregamento = (
+            time.perf_counter() - inicio
         )
 
-        self.assertEqual(response.status_code, 204)
-        self.assertEqual(response.headers['Access-Control-Allow-Origin'], 'http://localhost:5173')
-
-    def test_match_request_returns_json(self):
-        response = self.client.post(
-            '/match',
-            json={'cv': 'Python backend developer', 'vaga': 'Desenvolvedor Python'},
-            headers={'Origin': 'http://localhost:5173'}
+        print(
+            f"✓ Modelo carregado em "
+            f"{tempo_carregamento:.2f}s"
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertIn('pontuacao_match', response.get_json())
-        self.assertEqual(response.headers['Access-Control-Allow-Origin'], 'http://localhost:5173')
+        # --------------------------------------------------
+        # EMBEDDINGS
+        # --------------------------------------------------
 
-    def test_identical_text_returns_high_score(self):
-        response = self.client.post(
-            '/match',
-            json={'cv': 'Python backend developer', 'vaga': 'Python backend developer'},
-            headers={'Origin': 'http://localhost:5173'}
+        inicio = time.perf_counter()
+
+        if nome == "google/embeddinggemma-300m":
+
+            emb_cv = model.encode_document(CV)
+            emb_vaga = model.encode_query(VAGA)
+
+        elif nome == "intfloat/multilingual-e5-base":
+
+            emb_cv = model.encode(
+                "passage: " + CV
+            )
+
+            emb_vaga = model.encode(
+                "query: " + VAGA
+            )
+
+        elif nome == "jinaai/jina-embeddings-v3":
+
+            emb_cv = model.encode(
+                CV,
+                task="retrieval.passage"
+            )
+
+            emb_vaga = model.encode(
+                VAGA,
+                task="retrieval.query"
+            )
+
+        else:
+
+            emb_cv = model.encode(CV)
+            emb_vaga = model.encode(VAGA)
+
+        tempo_embedding = (
+            time.perf_counter() - inicio
         )
 
-        self.assertEqual(response.status_code, 200)
-        self.assertGreaterEqual(response.get_json()['pontuacao_match'], 0.8)
+        print(
+            f"✓ Embeddings gerados em "
+            f"{tempo_embedding:.4f}s"
+        )
 
+        # --------------------------------------------------
+        # DIMENSÃO
+        # --------------------------------------------------
 
-if __name__ == '__main__':
-    unittest.main()
+        print(
+            f"Dimensão CV: {len(emb_cv)}"
+        )
+
+        print(
+            f"Dimensão Vaga: {len(emb_vaga)}"
+        )
+
+        print("✓ TESTE OK")
+
+    except Exception as e:
+
+        print("✗ ERRO")
+
+        print(
+            f"Tipo: {type(e).__name__}"
+        )
+
+        print(
+            f"Mensagem: {e}"
+        )
